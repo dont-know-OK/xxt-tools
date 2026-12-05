@@ -1,0 +1,11 @@
+build/
+out/
+test/out/
+*.apk
+*.idsig
+*.keystore
+*.jks
+node_modules/
+*.log
+.idea/
+.vscode/
