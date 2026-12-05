@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>学习通便签</title>
+<style>
+  :root{
+    --paper:#FFFBF2;
+    --card:#FFFFFF;
+    --line:#EFE7D6;
+    --ink:#1F2937;
+    --ink2:#6B7280;
+    --ink3:#A79E82;
+    --red:#C0392B;
+    --amber:#B54708;
+    --tag:#F4EFE1;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--paper);color:var(--ink);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    font-size:15px;line-height:1.45;
+    padding-bottom:40px;
+  }
+  header{
+    position:sticky;top:0;z-index:20;background:var(--paper);
+    padding:14px 16px 10px;border-bottom:1px solid transparent;
+    transition:border-color .2s;
+  }
+  header.scrolled{border-bottom-color:var(--line)}
+  .hrow{display:flex;align-items:baseline;gap:8px}
+  h1{font-size:19px;margin:0;font-weight:600;letter-spacing:.3px}
+  .sub{font-size:11.5px;color:var(--ink3);flex:1}
+  .iconbtn{
+    border:0;background:transparent;font-size:19px;color:var(--ink3);
+    padding:6px 2px 6px 12px;line-height:1
+  }
+  .iconbtn svg{display:block}
+  #btnRefresh svg{transition:transform .3s}
+  #btnRefresh[style*="0.4"] svg{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .iconbtn:active{opacity:.5}
+
+  .banner{
+    margin:0 16px 10px;padding:9px 12px;border-radius:10px;
+    background:#FDF3D8;color:#8A6D1F;font-size:12.5px;display:none
+  }
+  .banner.on{display:block}
+  .banner.err{background:#FDECEA;color:#9B2C20}
+
+  /* 登录引导 */
+  .hero{margin:28px 16px;text-align:center;padding:30px 20px;
+    background:var(--card);border:1px solid var(--line);border-radius:18px}
+  .hero .big{font-size:34px;line-height:1;margin-bottom:14px}
+  .hero h2{font-size:16px;margin:0 0 8px;font-weight:600}
+  .hero p{font-size:12.5px;color:var(--ink2);margin:0 0 18px;line-height:1.7}
+  .btn{
+    border:0;border-radius:12px;padding:12px 22px;font-size:14.5px;font-weight:500;
+    background:#2B2B2B;color:#fff;min-width:130px
+  }
+  .btn:active{opacity:.8}
+  .btn.ghost{background:var(--tag);color:#5B5238}
+
+  /* 分组 */
+  .group{margin-top:14px}
+  .ghead{
+    display:flex;align-items:center;gap:7px;padding:0 18px 6px;
+    font-size:11.5px;color:var(--ink3);letter-spacing:.5px
+  }
+  .ghead b{font-weight:600;color:#8A8064}
+  .gline{flex:1;height:1px;background:var(--line)}
+
+  .item{
+    position:relative;margin:0 14px 7px;padding:11px 13px 11px 15px;
+    background:var(--card);border:1px solid var(--line);border-radius:13px;
+    display:block
+  }
+  .item:active{background:#FCFAF4}
+  .item .bar{
+    position:absolute;left:0;top:11px;bottom:11px;width:3px;border-radius:2px;
+    background:var(--line)
+  }
+  .t{font-size:14.5px;font-weight:500;line-height:1.35;
+     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .meta{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:11.5px;color:var(--ink2)}
+  .meta .course{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tag{background:var(--tag);color:#7A7048;border-radius:5px;padding:1px 5px;font-size:10.5px;flex:none}
+  .ddl{font-variant-numeric:tabular-nums;flex:none;font-weight:500}
+  .ddl.hot{color:var(--red)}
+  .ddl.warm{color:var(--amber)}
+  .ddl.over{color:#B0B7C3}
+  .ddl.none{color:#B0B7C3;font-weight:400}
+
+  /* 课程筛选条 */
+  .filters{display:flex;gap:7px;overflow-x:auto;padding:2px 16px 11px;-webkit-overflow-scrolling:touch}
+  .filters::-webkit-scrollbar{display:none}
+  .chip{border:1px solid var(--line);background:#fff;color:#6B7280;font-size:12px;
+        padding:5px 11px;border-radius:999px;white-space:nowrap;flex:none}
+  .chip.on{background:#2B2B2B;color:#fff;border-color:#2B2B2B}
+  /* 课程彩色标签：同一门课永远同一个颜色 */
+  .cc{display:inline-block;padding:1px 7px;border-radius:6px;font-size:10.5px;font-weight:500;
+      flex:none;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  .empty{margin:60px 20px;text-align:center;color:var(--ink3);font-size:13px;line-height:1.9}
+  .empty .e{font-size:40px;display:block;margin-bottom:12px}
+
+  /* 底部设置面板 */
+  .mask{position:fixed;inset:0;background:rgba(30,26,18,.35);display:none;z-index:50}
+  .mask.on{display:block}
+  .sheet{
+    position:fixed;left:0;right:0;bottom:0;z-index:51;background:var(--paper);
+    border-radius:20px 20px 0 0;padding:18px 18px 26px;display:none;
+    max-height:86vh;overflow:auto
+  }
+  .sheet.on{display:block}
+  .sheet h3{margin:2px 0 14px;font-size:15px;font-weight:600}
+  .kv{display:flex;justify-content:space-between;padding:8px 0;font-size:13px;
+      border-bottom:1px solid var(--line)}
+  .kv span:last-child{color:var(--ink2)}
+  .sheet .row{display:flex;gap:10px;margin-top:16px}
+  .sheet .row .btn{flex:1}
+  pre{
+    background:#F6F1E3;border-radius:10px;padding:10px;font-size:10.5px;
+    line-height:1.5;color:#5B5238;overflow:auto;max-height:260px;
+    white-space:pre-wrap;word-break:break-all;margin:10px 0 0
+  }
+  .toast{
+    position:fixed;left:50%;bottom:70px;transform:translateX(-50%);
+    background:rgba(30,26,18,.9);color:#fff;font-size:12.5px;
+    padding:9px 15px;border-radius:10px;opacity:0;transition:opacity .2s;
+    pointer-events:none;z-index:99;max-width:80vw;text-align:center
+  }
+  .toast.on{opacity:1}
+</style>
+</head>
+<body>
+
+<header id="hd">
+  <div class="hrow">
+    <h1>学习通便签</h1>
+    <div class="sub" id="sub">还没连上</div>
+    <button class="iconbtn" id="btnDocTop" aria-label="抓资料"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#8A8064" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h9A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></svg></button>
+    <button class="iconbtn" id="btnRefresh" aria-label="刷新"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#8A8064" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M20.5 4.5V10H15"/></svg></button>
+    <button class="iconbtn" id="btnMore" aria-label="设置"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#8A8064" stroke-width="1.7"><circle cx="5" cy="12" r="1.2" fill="#8A8064"/><circle cx="12" cy="12" r="1.2" fill="#8A8064"/><circle cx="19" cy="12" r="1.2" fill="#8A8064"/></svg></button>
+  </div>
+</header>
+
+<div class="banner" id="banner"></div>
+<div id="main"></div>
+
+<div class="mask" id="mask"></div>
+<div class="sheet" id="sheet">
+  <h3>设置</h3>
+  <div class="kv"><span>状态</span><span id="s-login">—</span></div>
+  <div class="kv"><span>上次更新</span><span id="s-update">—</span></div>
+  <div class="kv"><span>待交项</span><span id="s-count">—</span></div>
+  <div class="kv"><span>课程数</span><span id="s-courses">—</span></div>
+  <div class="kv"><span>截止提醒（24h / 12h）</span>
+    <span><input type="checkbox" id="ddlSw" style="width:18px;height:18px"></span></div>
+
+  <div class="row">
+    <button class="btn ghost" id="btnDiag">抓取诊断</button>
+    <button class="btn ghost" id="btnLogout">退出登录</button>
+  </div>
+  <div class="row">
+    <button class="btn" id="btnRefresh2">立刻刷新</button>
+  </div>
+  <div class="row">
+    <button class="btn ghost" id="btnUnlock">解除限流（输验证码）</button>
+  </div>
+  <div class="row">
+    <button class="btn ghost" id="btnPick">选择要扫的课程</button>
+  </div>
+  <div class="row">
+    <button class="btn ghost" id="btnDoc">抓资料（课程文档）</button>
+  </div>
+  <div class="row">
+    <button class="btn ghost" id="btnTestDdl">发条测试通知</button>
+  </div>
+  <div class="row">
+    <button class="btn ghost" id="btnDocs">我的文档</button>
+  </div>
+  <div id="pickBox" style="display:none;margin-top:12px">
+    <div id="pickHint" style="font-size:12px;color:#6B7280;margin-bottom:8px"></div>
+    <div id="pickList" style="max-height:40vh;overflow:auto;border:1px solid #EFE7D6;border-radius:10px;padding:6px 10px"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn ghost" id="btnPickAll">全选</button>
+      <button class="btn" id="btnPickSave">保存</button>
+    </div>
+  </div>
+  <div id="confirmBox" style="display:none;margin-top:14px;padding:12px;border:1px solid #F2D4CF;border-radius:12px;background:#FFF7F5">
+    <div style="font-size:12.5px;color:#9B2C20;margin-bottom:10px">退出会清掉本地登录态和已抓到的数据。</div>
+    <div class="row" style="margin-top:0">
+      <button class="btn ghost" id="btnLogoutNo">算了</button>
+      <button class="btn" id="btnLogoutYes">确定退出</button>
+    </div>
+  </div>
+  <div id="diagBox" style="display:none">
+    <pre id="diagPre"></pre>
+    <div class="row"><button class="btn ghost" id="btnCopy">复制诊断内容</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var S = {items:[], summary:{}, diag:{}, loggedIn:false, lastUpdate:0, error:'', running:false};
+var filter = 'all';
+var pickDoc = false;
+var docView = false;
+var docsView = false;
+var diagText = '';
+
+function $(id){ return document.getElementById(id); }
+
+function esc(s){
+  return String(s==null?'':s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+
+function toast(msg){
+  var t = $('toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._h);
+  t._h = setTimeout(function(){ t.classList.remove('on'); }, 2200);
+}
+
+/* ---------------- 时间 ---------------- */
+function pad(n){ return n<10?('0'+n):(''+n); }
+function dayStart(ms){
+  var d = new Date(ms); d.setHours(0,0,0,0); return d.getTime();
+}
+function fmtHM(ms){
+  var d = new Date(ms); return pad(d.getHours())+':'+pad(d.getMinutes());
+}
+function fmtMD(ms){
+  var d = new Date(ms); return (d.getMonth()+1)+'-'+pad(d.getDate())+' '+fmtHM(ms);
+}
+function ddlText(ms){
+  if (!ms || ms <= 0) return '无截止';
+  var now = Date.now(), diff = ms - now;
+  if (diff < 0) return '已过期';
+  if (diff < 6*3600e3){
+    var m = Math.floor(diff/60000);
+    return m < 60 ? ('剩 '+Math.max(1,m)+' 分') : ('剩 '+Math.floor(diff/3600e3)+' 小时');
+  }
+  var a = dayStart(now), b = dayStart(ms);
+  if (a === b) return '今天 '+fmtHM(ms);
+  if (b - a === 864e5) return '明天 '+fmtHM(ms);
+  if (b - a === 2*864e5) return '后天 '+fmtHM(ms);
+  return fmtMD(ms);
+}
+function ddlClass(ms){
+  if (!ms || ms <= 0) return 'none';
+  var diff = ms - Date.now();
+  if (diff < 0) return 'over';
+  if (diff < 24*3600e3) return 'hot';
+  if (diff < 72*3600e3) return 'warm';
+  return '';
+}
+function barColor(ms){
+  if (!ms || ms <= 0) return '#D9D2BE';
+  var diff = ms - Date.now();
+  if (diff < 0) return '#C9CFD8';
+  if (diff < 24*3600e3) return '#C0392B';
+  if (diff < 72*3600e3) return '#B54708';
+  return '#C9BE93';
+}
+function fmtAgo(ts){
+  if (!ts) return '还没拉过';
+  var d = new Date(ts);
+  return (d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
+}
+
+/* ---------------- 分组 ---------------- */
+function bucket(ms){
+  if (!ms || ms <= 0) return 'less';
+  var now = Date.now();
+  if (ms < now) return 'over';
+  var a = dayStart(now), b = dayStart(ms);
+  if (a === b) return 'today';
+  if (b - a === 864e5) return 'tmr';
+  if (ms - now < 7*864e5) return 'week';
+  return 'later';
+}
+var GROUPS = [
+  ['today','今天'],
+  ['tmr','明天'],
+  ['week','本周内'],
+  ['later','更远'],
+  ['less','没有截止时间'],
+  ['over','已过期']
+];
+
+/* ---------------- 渲染 ---------------- */
+// 每门课固定一个柔和的底色：扫一眼靠颜色认课，不用逐字读
+var PALETTE = [
+  ['#FDECEA', '#9B2C20'], ['#FEF3C7', '#8A5A00'], ['#E8F5E9', '#2E6B33'],
+  ['#E3F0FB', '#1D4E7A'], ['#F3E8FD', '#5B3A8A'], ['#FCEDE3', '#8A4B1C'],
+  ['#E7F6F4', '#1B6B63'], ['#F1F0E8', '#5B5A3C']
+];
+function courseStyle(name){
+  var h = 0;
+  for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
+  var p = PALETTE[Math.abs(h) % PALETTE.length];
+  return { bg: p[0], fg: p[1] };
+}
+function setFilter(v){ filter = v; render(); }
+
+function renderFilters(all){
+  var counts = {}, order = [];
+  all.forEach(function(it){
+    if (!counts[it.course]) { counts[it.course] = 0; order.push(it.course); }
+    counts[it.course]++;
+  });
+  var h = '<div class="filters"><div class="chip' + (filter === 'all' ? ' on' : '')
+        + '" onclick="setFilter(\'all\')">全部 ' + all.length + '</div>';
+  order.forEach(function(c){
+    h += '<div class="chip' + (filter === c ? ' on' : '') + '" data-c="' + esc(c)
+       + '" onclick="setFilter(this.dataset.c)">' + esc(c) + ' ' + counts[c] + '</div>';
+  });
+  return h + '</div>';
+}
+
+function render(){
+  if (!document.getElementById('main')) return;
+  if (docsView) { renderDocsPage(); return; }
+  if (docView) { renderDocPage(); return; }
+  var all = (S.items || []).slice();
+  // 选中的课如果已经没活了，就自动退回"全部"
+  if (filter !== 'all' && !all.some(function(it){ return it.course === filter; })) filter = 'all';
+  var items = filter === 'all' ? all : all.filter(function(it){ return it.course === filter; });
+  var total = all.length;
+
+  // 头部副标题
+  var sub = '';
+  if (!S.loggedIn) sub = '还没连上';
+  else if (S.running) sub = '正在扫描…';
+  else if (total) sub = total + ' 项待交 · ' + fmtAgo(S.lastUpdate);
+  else sub = '没有待交 · ' + fmtAgo(S.lastUpdate);
+  $('sub').textContent = sub;
+
+  // 扫描时把刷新图标变淡并转起来（不能用 textContent，会把 SVG 冲掉）
+  var rb = $('btnRefresh');
+  rb.style.opacity = S.running ? '0.4' : '1';
+  rb.style.pointerEvents = S.running ? 'none' : 'auto';
+
+  var main = $('main');
+
+  if (!S.loggedIn){
+    main.innerHTML =
+      '<div class="hero">' +
+        '<div class="big">📖</div>' +
+        '<h2>还没连上学习通</h2>' +
+        '<p>点下面按钮，在弹出的页面里用你的账号登录一次。<br>' +
+        '登录态存在本机，密码不经过这个 App。</p>' +
+        '<button class="btn" onclick="doLogin()">去登录</button>' +
+      '</div>';
+    return;
+  }
+
+  if (S.needPick && !total){
+    main.innerHTML =
+      '<div class="hero"><div class="big">📚</div>' +
+      '<h2>先挑一下要扫哪些课</h2>' +
+      '<p>账号里一共 ' + ((S.courseNames || []).length) + ' 门。<br>' +
+      '勾上你要扫的课 —— 没勾的不会去查。</p>' +
+      '<button class="btn" onclick="openPicker()">去勾选</button></div>';
+    return;
+  }
+
+  if (!total){
+    main.innerHTML =
+      '<div class="empty"><span class="e">' + (S.lastUpdate ? '🫧' : '👀') + '</span>' +
+      '没扫到待交项<br><span style="font-size:12px">明明有作业？去设置里看看那门课勾上了没</span></div>';
+    return;
+  }
+
+  var html = renderFilters(all);
+  if (!items.length){
+    html += '<div class="empty" style="margin-top:34px"><span class="e">🫧</span>' +
+            '这门课暂时没有待交项</div>';
+  }
+  GROUPS.forEach(function(g){
+    var key = g[0], label = g[1];
+    var list = items.filter(function(it){ return bucket(it.deadlineMs) === key; });
+    if (!list.length) return;
+    html += '<div class="group"><div class="ghead"><b>' + label + '</b>' +
+            '<span>' + list.length + '</span><div class="gline"></div></div>';
+    list.forEach(function(it){
+      var idx = all.indexOf(it);
+      var ms = it.deadlineMs || 0;
+      var kind = it.kind === 'exam' ? '考试' : (it.kind === 'quiz' ? '测验' : '作业');
+      var cs = courseStyle(it.course);
+      html += '<div class="item" onclick="openItem(' + idx + ')">' +
+        '<div class="bar" style="background:' + barColor(ms) + '"></div>' +
+        '<div class="t">' + esc(it.title) + '</div>' +
+        '<div class="meta">' +
+          '<span class="cc" style="background:' + cs.bg + ';color:' + cs.fg + '">' +
+            esc(it.course) + '</span>' +
+          '<span class="tag">' + kind + '</span>' +
+          '<span style="flex:1"></span>' +
+          '<span class="ddl ' + ddlClass(ms) + '">' + ddlText(ms) + '</span>' +
+        '</div>' +
+      '</div>';
+    });
+    html += '</div>';
+  });
+  main.innerHTML = html;
+}
+
+/** 抓资料独立页：选课程 → 打开章节页 */
+function renderDocPage(){
+  var names = S.courseNames || [];
+  var h = '<div style="padding:10px 16px 2px">'
+        + '<button class="btn ghost" onclick="closeDocMode()" '
+        + 'style="min-width:0;padding:8px 14px;font-size:13px">‹ 返回</button></div>'
+        + '<div style="padding:12px 18px 8px;font-size:12.5px;line-height:1.7;color:var(--ink2)">'
+        + '点一门课 → 打开章节页 → 在里面点开那份 PPT → 点右下角「存这份 PDF」</div>';
+  if (!names.length) {
+    h += '<div class="empty"><span class="e">📚</span>还没有课程列表<br>'
+       + '<span style="font-size:12px">先回上一页点 ⟳ 扫一次</span></div>';
+  } else {
+    for (var i = 0; i < names.length; i++) {
+      h += '<div class="item" data-n="' + esc(names[i]) + '" '
+         + 'onclick="A.openDoc(this.dataset.n)" style="padding-top:13px;padding-bottom:13px">'
+         + '<div class="t" style="font-size:14px">' + esc(names[i]) + '</div>'
+         + '<div class="meta"><span class="course">打开章节页 ›</span></div></div>';
+    }
+  }
+  document.getElementById('main').innerHTML = h;
+}
+/** 我的文档：列已下过的 PDF */
+function renderDocsPage(){
+  var arr = S.docs || [];
+  var h = '<div style="padding:10px 16px 2px">'
+        + '<button class="btn ghost" onclick="closeDocsMode()" '
+        + 'style="min-width:0;padding:8px 14px;font-size:13px">‹ 返回</button></div>'
+        + '<div style="padding:12px 18px 8px;font-size:12.5px;color:var(--ink2)">'
+        + '存在「下载/学习通便签」，共 ' + arr.length + ' 份</div>';
+  if (!arr.length) {
+    h += '<div class="empty"><span class="e">📄</span>还没下过文档<br>'
+       + '<span style="font-size:12px">去「抓资料」下一份试试</span></div>';
+  } else {
+    for (var i = 0; i < arr.length; i++) {
+      var d = arr[i];
+      var size = d.size >= 1048576 ? (Math.round(d.size / 1048576 * 10) / 10 + ' MB')
+                                   : (Math.max(1, Math.round(d.size / 1024)) + ' KB');
+      h += '<div class="item" data-u="' + esc(d.uri) + '" '
+         + 'onclick="openDocFile(this.dataset.u)" style="padding-top:13px;padding-bottom:13px">'
+         + '<div class="t" style="font-size:14px">' + esc(d.name) + '</div>'
+         + '<div class="meta"><span class="course">' + size + '</span>'
+         + '<span class="ddl none">点开查看</span></div></div>';
+    }
+  }
+  document.getElementById('main').innerHTML = h;
+}
+function openDocsMode(){
+  try { S.docs = JSON.parse(A.docs()); } catch (e) { S.docs = []; }
+  docsView = true; render();
+}
+function closeDocsMode(){ docsView = false; render(); }
+function openDocFile(u){
+  if (!u) { toast('旧文件在 App 私有目录，用文件管理器找不到就重下一次'); return; }
+  if (window.A && A.openDocFile) A.openDocFile(u);
+}
+function openDocMode(){ docView = true; render(); }
+function closeDocMode(){ docView = false; render(); }
+
+/* ---------------- 交互 ---------------- */
+function doLogin(){
+  if (window.A && A.login) A.login();
+}
+function doRefresh(){
+  if (!window.A) return;
+  if (S.running){ toast('还在扫，别急'); return; }
+  A.refresh();
+}
+function openItem(i){
+  if (window.A && A.openIndex) A.openIndex(i);
+}
+/* 解除 9010：打开学习通的人机验证页，输完 4 位码限流就解除 */
+function unlock(){
+  if (!(window.A && A.unlock)) return;
+  closeSheet();
+  toast('输完验证码，回来点 ⟳ 重新扫');
+  A.unlock();
+}
+
+$('btnRefresh').onclick = doRefresh;
+$('btnRefresh2').onclick = function(){ closeSheet(); doRefresh(); };
+$('btnUnlock').onclick = unlock;
+
+/* ---------------- 课程勾选 ---------------- */
+function openPicker(){
+  fillSheet();
+  $('mask').classList.add('on');
+  $('sheet').classList.add('on');
+  renderPick();
+  $('pickBox').style.display = 'block';
+}
+$('btnPick').onclick = function(){
+  pickDoc = false;
+  var box = $('pickBox');
+  var show = box.style.display === 'none';
+  box.style.display = show ? 'block' : 'none';
+  if (show) renderPick();
+};
+function openDocMode(){
+  pickDoc = true;
+  fillSheet();
+  $('mask').classList.add('on');
+  $('sheet').classList.add('on');
+  renderPick();
+  $('pickBox').style.display = 'block';
+}
+$('btnDocTop').onclick = openDocMode;
+$('ddlSw').onchange = function(){
+  S.ddlOn = this.checked;
+  if (window.A && A.setDdl) A.setDdl(this.checked);
+  toast(this.checked ? '截止提醒已开' : '截止提醒已关');
+};
+$('btnDocs').onclick = function(){
+  closeSheet();
+  openDocsMode();
+};
+$('btnTestDdl').onclick = function(){
+  closeSheet();
+  if (window.A && A.testNotify) {
+    A.testNotify();
+    toast('已发送，看看通知栏');
+  }
+};
+$('btnDoc').onclick = function(){
+  pickDoc = true;
+  fillSheet();
+  $('mask').classList.add('on');
+  $('sheet').classList.add('on');
+  renderPick();
+  $('pickBox').style.display = 'block';
+};
+function renderPick(){
+  var names = S.courseNames || [];
+  var sel = S.selected || [];
+  if (!names.length) {
+    $('pickHint').textContent = '还没有课程列表：先点「立刻刷新」跑一次';
+    $('pickList').innerHTML = '';
+    return;
+  }
+  if (pickDoc) {
+    $('pickHint').textContent = '点一门课 → 打开它的章节页 → 在里面点开那份 PPT';
+    var h2 = '';
+    for (var j = 0; j < names.length; j++) {
+      h2 += '<div data-n="' + esc(names[j]) + '" onclick="A.openDoc(this.dataset.n)" '
+          + 'style="padding:11px 0;font-size:13px;border-bottom:1px solid #F6F0E2">'
+          + esc(names[j]) + ' <span style="color:#B0A68A"> ›</span></div>';
+    }
+    $('pickList').innerHTML = h2;
+    return;
+  }
+  $('pickHint').textContent = sel.length
+    ? ('已勾选 ' + sel.length + ' 门 / 共 ' + names.length + ' 门（只有勾了的会去扫）')
+    : ('勾上要扫的课，共 ' + names.length + ' 门');
+  var html = '';
+  for (var i = 0; i < names.length; i++) {
+    var checked = sel.indexOf(names[i]) >= 0;
+    html += '<label style="display:flex;align-items:center;gap:9px;padding:8px 0;font-size:13px;'
+          + 'border-bottom:1px solid #F6F0E2">'
+          + '<input type="checkbox" data-i="' + i + '"' + (checked ? ' checked' : '')
+          + ' style="width:17px;height:17px;flex:none">'
+          + '<span style="flex:1">' + esc(names[i]) + '</span></label>';
+  }
+  $('pickList').innerHTML = html;
+}
+$('btnPickAll').onclick = function(){
+  var bs = $('pickList').querySelectorAll('input[type=checkbox]');
+  for (var i = 0; i < bs.length; i++) bs[i].checked = true;
+};
+$('btnPickSave').onclick = function(){
+  var names = S.courseNames || [];
+  var bs = $('pickList').querySelectorAll('input[type=checkbox]');
+  var picked = [];
+  for (var i = 0; i < bs.length; i++) {
+    if (bs[i].checked) picked.push(names[parseInt(bs[i].getAttribute('data-i'), 10)]);
+  }
+  if (picked.length === 0) { toast('一门都没勾，先勾上再保存'); return; }
+  S.selected = picked;
+  if (window.A && A.setSelected) A.setSelected(JSON.stringify(picked));
+  closeSheet();
+  toast('已勾选 ' + picked.length + ' 门，点 ⟳ 重扫');
+};
+
+$('btnMore').onclick = function(){
+  fillSheet();
+  $('mask').classList.add('on');
+  $('sheet').classList.add('on');
+};
+function closeSheet(){
+  $('mask').classList.remove('on');
+  $('sheet').classList.remove('on');
+  $('diagBox').style.display = 'none';
+  $('confirmBox').style.display = 'none';
+  $('pickBox').style.display = 'none';
+}
+$('mask').onclick = closeSheet;
+
+function fillSheet(){
+  if (!document.getElementById('s-login')) return;
+  $('s-login').textContent = S.loggedIn ? '已登录' : '未登录';
+  $('s-update').textContent = fmtAgo(S.lastUpdate);
+  $('s-count').textContent = (S.summary && S.summary.total != null) ? S.summary.total : (S.items||[]).length;
+  $('s-courses').textContent = (S.summary && S.summary.courses != null) ? S.summary.courses : '—';
+  var sw = $('ddlSw');
+  if (sw) sw.checked = S.ddlOn !== false;
+}
+
+$('btnLogout').onclick = function(){
+  $('confirmBox').style.display = 'block';
+};
+
+$('btnLogoutNo').onclick = function(){
+  $('confirmBox').style.display = 'none';
+};
+
+$('btnLogoutYes').onclick = function(){
+  $('confirmBox').style.display = 'none';
+  if (!(window.A && A.logout)) return;
+  try {
+    S = JSON.parse(A.logout());
+  } catch (e) {
+    S = { items: [], loggedIn: false, summary: {}, diag: {} };
+  }
+  closeSheet();
+  render();
+  toast('已退出');
+};
+
+$('btnDiag').onclick = function(){
+  var lines = [];
+  (S.courseLog || []).forEach(function(r){
+    var s = '· ' + r.course
+      + ' | 作业 ' + (r.hwRows != null ? r.hwRows : '-')
+      + ' 未交 ' + (r.hwKept != null ? r.hwKept : '-')
+      + ' | 小节 ' + (r.sections != null ? r.sections : '-')
+      + ' 测验 ' + (r.quizHits != null ? r.quizHits : '-');
+    if (r.hasWorkEnc === false) s += ' | 无 workEnc';
+    if (r.hwError) s += ' | 作业错: ' + r.hwError;
+    if (r.chError) s += ' | 章节错: ' + r.chError;
+    lines.push(s);
+  });
+  var d = {
+    error: S.error || '',
+    summary: S.summary || {},
+    courses: S.courseLog || [],
+    diag: S.diag || {},
+    raw: S.raw || {},
+    itemCount: (S.items || []).length,
+    sample: (S.items || []).slice(0, 5),
+    now: new Date().toString()
+  };
+  diagText = (lines.length ? lines.join('\n') + '\n\n' : '') + JSON.stringify(d, null, 2);
+  $('diagPre').textContent = diagText;
+  $('diagBox').style.display = 'block';
+};
+
+$('btnCopy').onclick = function(){
+  if (window.A && A.copy) A.copy(diagText || $('diagPre').textContent);
+};
+
+/* 滚动阴影 */
+window.addEventListener('scroll', function(){
+  $('hd').classList.toggle('scrolled', window.scrollY > 4);
+}, { passive: true });
+
+/* ---------------- 原生回调 ---------------- */
+window.__state = function(o){
+  // 合并而不是替换：o 里只有服务端状态，本地字段（如 S.docs）不能被冲掉
+  if (o) { for (var k in o) { S[k] = o[k]; } }
+  render();
+  fillSheet();
+  if (S.error === 'NOT_LOGGED_IN'){
+    $('banner').className = 'banner err on';
+    $('banner').textContent = '登录过期了，点「去登录」重新登一次';
+  } else if (S.error === 'RATE_LIMITED'){
+    $('banner').className = 'banner err on';
+    $('banner').innerHTML = '被学习通限流了（9010）。'
+      + '<a href="javascript:void(0)" onclick="unlock()" '
+      + 'style="color:#9B2C20;font-weight:600;text-decoration:underline">去输验证码解除 →</a>';
+  } else if (S.error){
+    $('banner').className = 'banner err on';
+    $('banner').textContent = '上次抓取出错：' + S.error;
+  } else {
+    $('banner').className = 'banner';
+  }
+};
+
+window.__scanStart = function(){
+  S.running = true;
+  $('banner').className = 'banner on';
+  $('banner').textContent = '正在扫描…';
+  render();
+};
+
+window.__progress = function(done, total, name){
+  $('banner').className = 'banner on';
+  $('banner').textContent = '扫描中 ' + done + '/' + total + (name ? (' · ' + name) : '');
+};
+
+window.__done = function(ok, err){
+  S.running = false;
+  render();
+  if (ok){
+    toast('更新好了');
+    $('banner').className = 'banner';
+  } else if (err === 'NOT_LOGGED_IN'){
+    $('banner').className = 'banner err on';
+    $('banner').textContent = '登录过期了，重新登录一次';
+  } else if (err === 'RATE_LIMITED'){
+    $('banner').className = 'banner err on';
+    $('banner').innerHTML = '被学习通限流了（9010），扫描已中止。'
+      + '<a href="javascript:void(0)" onclick="unlock()" '
+      + 'style="color:#9B2C20;font-weight:600;text-decoration:underline">去输验证码解除 →</a>';
+  } else if (err){
+    $('banner').className = 'banner err on';
+    $('banner').textContent = '抓取失败：' + err;
+  }
+};
+
+window.__openIndex = function(i){
+  if (window.A && A.openIndex) A.openIndex(i);
+};
+
+/* ---------------- 启动 ---------------- */
+(function boot(){
+  if (!window.A){
+    document.getElementById('main').innerHTML =
+      '<div class="empty">请从桌面图标打开这个页面</div>';
+    return;
+  }
+  try {
+    S = JSON.parse(A.state());
+  } catch (e) {
+    S = {items:[], loggedIn:false};
+  }
+  render();
+  // 列表是空的、或者数据超过 10 分钟，就自动重拉一次。
+  // 空列表必须重新验证 —— 上一版正是因为「0 条 = 都交完了」骗过一次。
+  var stale = !S.lastUpdate || (Date.now() - S.lastUpdate > 10 * 60 * 1000);
+  if (S.loggedIn && !S.running && (stale || !(S.items || []).length)) doRefresh();
+})();
+</script>
+</body>
+</html>
