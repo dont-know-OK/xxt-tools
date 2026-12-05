@@ -5,7 +5,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const ROOT = process.cwd();
-const TOOLS = path.resolve(ROOT, '..', 'android', 'tools');
+const TOOLS = process.env.XXT_TOOLS
+  ? path.resolve(process.env.XXT_TOOLS)
+  : path.resolve(ROOT, '..', 'android', 'tools');
 const JDK = path.join(TOOLS, 'jdk', 'jdk-17.0.2');
 const BT = path.join(TOOLS, 'build-tools', 'android-14');
 const ANDROID_JAR = path.join(TOOLS, 'platform', 'android-34', 'android.jar');

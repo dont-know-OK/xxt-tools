@@ -27,7 +27,8 @@
 
 ```bash
 # XXT_TOOLS 指向含有 build-tools/ 与 platform/ 的目录
-export XXT_TOOLS=/path/to/android/tools
+export XXT_TOOLS=/path/to/android/tools      # Linux / macOS
+# $env:XXT_TOOLS = "D:\android\tools"          # Windows PowerShell
 
 node build.mjs        # → out/学习通小工具.apk
 ```
